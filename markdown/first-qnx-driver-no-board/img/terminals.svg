@@ -1,74 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="470" viewBox="0 0 1040 470" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="518" viewBox="0 0 680 518">
+  <style>
+    text { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-size: 13.5px; fill: #15140f; }
+    .name { font-size: 15px; font-weight: 700; }
+    .soft { fill: #57544a; }
+    .mono { font-family: "DM Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+    .strong { font-weight: 500; }
+    .wire { fill: #a03a08; font-weight: 700; }
+    .mid { text-anchor: middle; }
+    .box { fill: #fffdf8; stroke: #15140f; stroke-width: 1.5; }
+    .part { fill: #ebe6d8; stroke: #8b8778; }
+    .yours { fill: #fbe9dc; stroke: #c94f16; stroke-width: 2; }
+    .link { fill: none; stroke: #15140f; stroke-width: 1.5; }
+    .path { fill: none; stroke: #c94f16; stroke-width: 2.5; }
+  </style>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2937"/></marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1a73e8"/></marker>
+    <marker id="ink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#15140f"/></marker>
+    <marker id="copper" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#c94f16"/></marker>
   </defs>
-  <rect width="1040" height="470" fill="#ffffff"/>
 
-  <rect x="20" y="20" width="1000" height="430" rx="10" fill="#f8f9fa" stroke="#9aa0a6"/>
-  <text x="40" y="52" font-size="19" font-weight="bold" fill="#1f2937">Your Linux computer</text>
+  <rect x="0.5" y="0.5" width="679" height="517" fill="#f5f2ea" stroke="#d8d3c4"/>
+  <text class="name" x="20" y="33">Your Linux computer</text>
 
-  <g font-size="16" fill="#1f2937">
-    <rect x="40" y="80" width="250" height="88" rx="8" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
-    <text x="56" y="110" font-weight="bold">The host terminal</text>
-    <text x="56" y="136" font-size="14" fill="#4b5563">build the driver, copy it over</text>
-    <text x="56" y="156" font-size="14" font-family="Menlo, Consolas, monospace" fill="#4b5563">qcc   scp</text>
+  <rect class="box" x="20" y="50" width="200" height="84" rx="6"/>
+  <text class="name" x="34" y="76">The host terminal</text>
+  <text class="soft" x="34" y="97">build and copy the driver</text>
+  <text class="mono soft" x="34" y="118">qcc  scp</text>
 
-    <rect x="40" y="210" width="250" height="88" rx="8" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
-    <text x="56" y="240" font-weight="bold">The QNX terminal</text>
-    <text x="56" y="266" font-size="14" fill="#4b5563">the machine's console, a root shell</text>
-    <text x="56" y="286" font-size="14" font-family="Menlo, Consolas, monospace" fill="#4b5563">./run-bench</text>
+  <rect class="box" x="240" y="50" width="200" height="84" rx="6"/>
+  <text class="name" x="254" y="76">The QNX terminal</text>
+  <text class="soft" x="254" y="97">the console, a root shell</text>
+  <text class="mono soft" x="254" y="118">./run-bench</text>
 
-    <rect x="40" y="340" width="250" height="88" rx="8" fill="#ffffff" stroke="#1a73e8" stroke-width="2.5"/>
-    <text x="56" y="370" font-weight="bold">The wire terminal</text>
-    <text x="56" y="396" font-size="14" fill="#4b5563">the sensor's end of the wire</text>
-    <text x="56" y="416" font-size="14" font-family="Menlo, Consolas, monospace" fill="#4b5563">nc -U sensor.sock</text>
-  </g>
+  <rect class="box" x="460" y="50" width="200" height="84" rx="6" style="stroke: #c94f16; stroke-width: 2"/>
+  <text class="name" x="474" y="76">The wire terminal</text>
+  <text class="soft" x="474" y="97">the sensor's end of the wire</text>
+  <text class="mono soft" x="474" y="118">nc -U sensor.sock</text>
 
-  <rect x="470" y="66" width="530" height="368" rx="10" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
-  <text x="490" y="96" font-size="17" font-weight="bold" fill="#1f2937">QEMU: the QNX 8.0 machine "bench"</text>
+  <rect class="box" x="20" y="192" width="640" height="306" rx="6"/>
 
-  <g font-size="15" fill="#1f2937">
-    <rect x="490" y="118" width="150" height="50" rx="6" fill="#f1f3f4" stroke="#9aa0a6"/>
-    <text x="565" y="148" text-anchor="middle">sshd, /data</text>
+  <rect class="part" x="40" y="212" width="160" height="70" rx="5"/>
+  <text class="mono strong mid" x="120" y="243">sshd</text>
+  <text class="mono soft mid" x="120" y="262">/data</text>
 
-    <rect x="490" y="229" width="150" height="50" rx="6" fill="#f1f3f4" stroke="#9aa0a6"/>
-    <text x="565" y="251" text-anchor="middle">the console's</text>
-    <text x="565" y="269" text-anchor="middle">serial chip</text>
+  <rect class="part" x="260" y="212" width="160" height="70" rx="5"/>
+  <text class="mid" x="340" y="243">the console's</text>
+  <text class="mid" x="340" y="262">serial chip</text>
 
-    <rect x="490" y="346" width="140" height="76" rx="6" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2.5"/>
-    <text x="560" y="370" text-anchor="middle" font-weight="bold">a spare 16550</text>
-    <text x="560" y="391" text-anchor="middle" font-size="13.5">I/O port 0x2e8</text>
-    <text x="560" y="409" text-anchor="middle" font-size="13.5">interrupt 5</text>
+  <rect class="yours" x="480" y="212" width="160" height="70" rx="5"/>
+  <text class="mid" x="560" y="236" font-weight="700">a spare 16550</text>
+  <text class="mid soft" x="560" y="254" font-size="12.5">I/O port 0x2e8</text>
+  <text class="mid soft" x="560" y="270" font-size="12.5">interrupt 5</text>
 
-    <rect x="675" y="346" width="130" height="76" rx="6" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2.5"/>
-    <text x="740" y="379" text-anchor="middle" font-weight="bold" font-family="Menlo, Consolas, monospace" font-size="14">devc-sensor</text>
-    <text x="740" y="401" text-anchor="middle" font-size="13.5">your driver</text>
+  <rect class="yours" x="480" y="316" width="160" height="64" rx="5"/>
+  <text class="mono strong mid" x="560" y="344">devc-sensor</text>
+  <text class="mid soft" x="560" y="364">your driver</text>
 
-    <rect x="850" y="229" width="130" height="50" rx="6" fill="#f1f3f4" stroke="#9aa0a6"/>
-    <text x="915" y="250" text-anchor="middle" font-size="13.5">your commands</text>
-    <text x="915" y="269" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13">echo cat stty</text>
+  <rect class="yours" x="480" y="414" width="160" height="64" rx="5"/>
+  <text class="mono strong mid" x="560" y="442">/dev/sersensor1</text>
+  <text class="mid soft" x="560" y="462">the device</text>
 
-    <rect x="850" y="346" width="130" height="76" rx="6" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2.5"/>
-    <text x="915" y="379" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="12.5" font-weight="bold">/dev/sersensor1</text>
-    <text x="915" y="401" text-anchor="middle" font-size="13.5">the device</text>
-  </g>
+  <rect class="part" x="260" y="414" width="160" height="64" rx="5"/>
+  <text class="mid" x="340" y="442">your commands</text>
+  <text class="mono soft mid" x="340" y="462">echo  cat  stty</text>
 
-  <g fill="none" stroke="#1f2937" stroke-width="1.5">
-    <path d="M290 124 L486 142" marker-end="url(#a)"/>
-    <path d="M290 254 L486 254" marker-start="url(#a)" marker-end="url(#a)"/>
-    <path d="M640 254 L846 254" marker-start="url(#a)" marker-end="url(#a)"/>
-  </g>
-  <g fill="none" stroke="#1a73e8" stroke-width="2.5">
-    <path d="M290 384 L486 384" marker-start="url(#b)" marker-end="url(#b)"/>
-    <path d="M632 384 L673 384" marker-start="url(#b)" marker-end="url(#b)"/>
-    <path d="M807 384 L848 384" marker-start="url(#b)" marker-end="url(#b)"/>
-    <path d="M915 342 L915 283" marker-start="url(#b)" marker-end="url(#b)"/>
-  </g>
-  <g font-size="13.5" fill="#4b5563">
-    <text x="388" y="118" text-anchor="middle">scp, TCP port 2222</text>
-    <text x="388" y="244" text-anchor="middle">what you type</text>
-    <text x="388" y="374" text-anchor="middle" fill="#1a73e8" font-weight="bold">the wire</text>
-    <text x="388" y="404" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="12.5">sensor.sock</text>
-  </g>
+  <text class="name" x="40" y="450">The QNX 8.0 machine</text>
+  <text class="soft" x="40" y="470">"bench", running in QEMU</text>
+
+  <path class="link" d="M120 134 V211" marker-end="url(#ink)"/>
+  <path class="link" d="M340 135 V211" marker-start="url(#ink)" marker-end="url(#ink)"/>
+  <path class="link" d="M340 283 V413" marker-start="url(#ink)" marker-end="url(#ink)"/>
+  <path class="path" d="M560 136 V210" marker-start="url(#copper)" marker-end="url(#copper)"/>
+  <path class="path" d="M560 284 V314" marker-start="url(#copper)" marker-end="url(#copper)"/>
+  <path class="path" d="M560 382 V412" marker-start="url(#copper)" marker-end="url(#copper)"/>
+  <path class="path" d="M422 446 H478" marker-start="url(#copper)" marker-end="url(#copper)"/>
+
+  <text class="soft" x="131" y="168" font-size="12.5">scp, TCP port 2222</text>
+  <text class="soft" x="351" y="168" font-size="12.5">what you type</text>
+  <text class="wire" x="572" y="160">the wire</text>
+  <text class="mono soft" x="572" y="177" font-size="12">sensor.sock</text>
 </svg>
