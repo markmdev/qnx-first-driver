@@ -1,0 +1,766 @@
+
+<!doctype html>
+
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+  <meta name="theme-color" content="#4F7DC9">
+  <meta charset="UTF-8">
+  <title>Your first QNX 8.0 driver with no board</title>
+
+  <link rel="stylesheet" href="//fonts.googleapis.com/css?family=Source+Code+Pro:400|Roboto:400,300,400italic,500,700|Roboto+Mono">
+  <link rel="stylesheet" href="//fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="../js/codelab-elements.css">
+
+  
+  <style>
+    .success {
+      color: #1e8e3e;
+    }
+    .error {
+      color: red;
+    }
+
+     
+    google-codelab #done {
+      display: none !important;
+    }
+  </style>
+
+</head>
+<body>
+
+  <google-codelab-analytics gaid="UA-49880327-14" ga4id=""></google-codelab-analytics>
+
+  <google-codelab codelab-gaid=""
+                  codelab-ga4id=""
+                  id="first-qnx-driver-no-board"
+                  title="Your first QNX 8.0 driver with no board"
+                  environment="web"
+                  feedback-link="https://github.com/markmdev/qnx-first-driver/issues">
+    
+      <google-codelab-step label="What you will build" duration="3">
+        <h2 is-upgraded>Overview</h2>
+<p>In this codelab you write a real device driver for QNX 8.0, and you need no hardware to do it.</p>
+<p>The device is a serial port: the 16550 chip that every PC has had since the 1980s. QEMU gives your QNX machine one more of them, and QNX&#39;s own drivers leave it alone. Your Linux host holds the other end of the wire, so the host plays the sensor that would be plugged into a real board.</p>
+<p>You build the driver in four steps. Each step ends in a check that you run:</p>
+<ol type="1">
+<li><strong>A machine with a spare serial port.</strong> Nothing in QNX drives the port yet.</li>
+<li><strong>Make the device appear. </strong><code>/dev/sersensor1</code> exists and <code>stty</code> reads its settings.</li>
+<li><strong>Send. </strong><code>echo hello > /dev/sersensor1</code> arrives on the host.</li>
+<li><strong>Receive, by interrupt.</strong> What the host sends arrives in QNX, with nothing lost.</li>
+</ol>
+<p>Then you take root away:</p>
+<ol type="1" start="5">
+<li><strong>An ordinary user, and a security policy.</strong> The driver runs as <code>qnxuser</code> under a policy type of its own. A start that asks for one more right is refused, and root over ssh cannot open the device.</li>
+</ol>
+<p>The finished driver is about 180 lines of C. It is built on QNX&#39;s <strong>Character I/O and UART driver kit</strong>, the library <code>io-char</code>. The kit answers the programs: <code>open()</code>, <code>read()</code>, <code>write()</code>, <code>stty</code>. Your code is the part that touches the chip.</p>
+<h2 is-upgraded>What you need</h2>
+<ul>
+<li>A Linux computer with an Intel or AMD processor and KVM. This codelab was walked on Ubuntu 24.04.</li>
+<li>QNX Software Development Platform 8.0. The licence is free for non-commercial use: see <a href="https://www.qnx.com/getqnx" target="_blank">Get QNX</a>. Install it with QNX Software Center.</li>
+<li>About 100 minutes.</li>
+</ul>
+<p>You do not need a board, a cable or root on QNX&#39;s side of things. You need <code>sudo</code> once on Linux, to install QEMU.</p>
+<h2 is-upgraded>Three terminals</h2>
+<p>You work in three terminals. Every command in this codelab says which one it is for.</p>
+<ul>
+<li><strong>The host terminal</strong> is a Linux shell. You build and copy the driver here.</li>
+<li><strong>The QNX terminal</strong> is the QNX machine&#39;s console, a root shell that starts with a <code>#</code>.</li>
+<li><strong>The wire terminal</strong> is the host&#39;s end of the serial wire. What QNX sends shows up here, and what you type here goes to QNX.</li>
+</ul>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Set up" duration="5">
+        <p>All of this is in <strong>the host terminal</strong>.</p>
+<h2 is-upgraded>Install QEMU and netcat</h2>
+<pre><code language="language-bash" class="language-bash">sudo apt install qemu-system-x86 netcat-openbsd git
+</code></pre>
+<p>Your user must be able to use KVM. This prints nothing when it can:</p>
+<pre><code language="language-bash" class="language-bash">test -w /dev/kvm || echo &#34;no access to /dev/kvm: run &#39;sudo adduser $USER kvm&#39; and log in again&#34;
+</code></pre>
+<h2 is-upgraded>Load QNX&#39;s tools into the shell</h2>
+<p>Do this in every new host terminal. Change the path if you installed QNX somewhere else.</p>
+<pre><code language="language-bash" class="language-bash">source ~/qnx800/qnxsdp-env.sh
+</code></pre>
+<p>The driver kit comes with the platform. Check that its header and its library are there:</p>
+<pre><code language="language-bash" class="language-bash">ls $QNX_TARGET/usr/include/sys/io-char.h $QNX_TARGET/x86_64/usr/lib/libio-char.a
+</code></pre>
+<p>Both paths are printed. If <code>ls</code> says &#34;No such file&#34;, open QNX Software Center and install the package &#34;Character I/O and UART DDK&#34;.</p>
+<h2 is-upgraded>Get the codelab&#39;s files</h2>
+<pre><code language="language-bash" class="language-bash">git clone https://github.com/markmdev/qnx-first-driver.git
+cd qnx-first-driver
+</code></pre>
+<p>The folder holds the driver as it stands after each step (<code>steps/</code>), the script that starts QEMU (<code>run-bench</code>), and the settings that <code>ssh</code> and <code>scp</code> use to reach the QNX machine (<code>ssh.conf</code>). Stay in this folder for the whole codelab.</p>
+<h2 is-upgraded>An ssh key</h2>
+<p>You copy the driver into QNX with <code>scp</code>, and QNX lets root in only with a key. This makes one if you have none:</p>
+<pre><code language="language-bash" class="language-bash">test -f ~/.ssh/id_ed25519.pub || ssh-keygen -q -t ed25519 -N &#39;&#39; -f ~/.ssh/id_ed25519
+</code></pre>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 1: a machine with a spare serial port" duration="10">
+        <h2 is-upgraded>Build a QNX image</h2>
+<p><code>mkqnximage</code> is QNX&#39;s tool that makes a small, complete QNX system for a virtual machine. In <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">mkdir vm
+cd vm
+mkqnximage --type=qemu --arch=x86_64 --hostname=bench --ssh-ident=$HOME/.ssh/id_ed25519.pub
+cd ..
+</code></pre>
+<p>It takes a few seconds and ends with a list of the options it used. The image is in <code>vm/output</code>.</p>
+<h2 is-upgraded>Read how the machine is started</h2>
+<p><code>mkqnximage</code> can also start QEMU for you. Here you start it yourself, because the machine needs one thing <code>mkqnximage</code> does not give it: a serial port that nothing drives. Look at the script:</p>
+<pre><code language="language-bash" class="language-bash">cat run-bench
+</code></pre>
+<p>Three parts of the QEMU command matter for this codelab.</p>
+<p><strong>The spare serial port.</strong> A PC&#39;s first two serial ports are at I/O ports <code>0x3f8</code> and <code>0x2f8</code>, with interrupts 4 and 3. QNX&#39;s own serial driver takes those two. This line adds one more 16550 chip at I/O port <code>0x2e8</code>, on interrupt 5:</p>
+<pre><code language="language-text" class="language-text">-device isa-serial,chardev=sensor,iobase=0x2e8,irq=5
+</code></pre>
+<p><strong>The wire.</strong> The far end of that port is a socket file on the host, <code>sensor.sock</code>. Whatever connects to the file is plugged into the port:</p>
+<pre><code language="language-text" class="language-text">-chardev socket,id=sensor,path=sensor.sock,server=on,wait=off
+</code></pre>
+<p><strong>The chip&#39;s own log.</strong> QEMU writes a line to <code>chip.log</code> each time a serial chip is given a new speed or character shape. You will use it in step 3 to see what your driver told the chip:</p>
+<pre><code language="language-text" class="language-text">-D chip.log -trace serial_update_parameters
+</code></pre>
+<p>The rest gives the machine two processors, a disk, and a network card that forwards the host&#39;s port 2222 to QNX&#39;s <code>sshd</code>.</p>
+<h2 is-upgraded>Start the machine</h2>
+<p>Open a second terminal in the same folder. This is <strong>the QNX terminal</strong> from now on:</p>
+<pre><code language="language-bash" class="language-bash">./run-bench
+</code></pre>
+<p>QNX boots in a few seconds and prints <code>Startup complete</code>. Press Enter and you have a <code>#</code> prompt: a root shell on the machine&#39;s console.</p>
+<p><strong>Note:</strong> If QNX stops during boot and prints nothing after <code>Booting from ROM</code>, your processor is newer than QNX 8.0 expects. Stop QEMU with Ctrl-a x and start it with an older processor model: <code>CPU=Icelake-Server ./run-bench</code>. We needed this on an Intel Xeon 6.</p>
+<p>To stop the machine later, press <strong>Ctrl-a</strong>, then <strong>x</strong>.</p>
+<h2 is-upgraded>Check: the port is there, and no driver holds it</h2>
+<p>First the hardware. Ask QEMU for its devices, in <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">echo &#34;info qtree&#34; | nc -U -N monitor.sock | grep -A 3 &#34;dev: isa-serial&#34;
+</code></pre>
+<pre><code language="language-text" class="language-text">          dev: isa-serial, id &#34;&#34;
+            index = 1 (0x1)
+            iobase = 744 (0x2e8)
+            irq = 5 (0x5)
+--
+          dev: isa-serial, id &#34;&#34;
+            index = 0 (0x0)
+            iobase = 1016 (0x3f8)
+            irq = 4 (0x4)
+</code></pre>
+<p>The machine has two serial chips. The second one in the list is the console you type in. The first one is yours: I/O port <code>0x2e8</code>, interrupt 5.</p>
+<p>Now the software. In <strong>the QNX terminal</strong>, list the serial devices:</p>
+<pre><code language="language-sh" class="language-sh">ls /dev/ser*
+</code></pre>
+<pre><code language="language-text" class="language-text">/dev/ser1  /dev/ser2
+</code></pre>
+<p>Those are the two ports that QNX&#39;s own driver takes. There is no device for your chip. Then ask which interrupts that driver holds:</p>
+<pre><code language="language-sh" class="language-sh">pidin irq | grep -A 1 devc-ser8250
+</code></pre>
+<pre><code language="language-text" class="language-text">   ...   1 proc/boot/devc-ser8250
+   ...   2 proc/boot/devc-ser8250
+                1            0x4    0 ----- =PULSE ...
+   ...   3 proc/boot/devc-ser8250
+                2            0x3    0 ----- =PULSE ...
+</code></pre>
+<p><code>devc-ser8250</code> is QNX&#39;s own serial driver. Each line that starts with a process ID is one of its threads, and the line under a thread is an interrupt that the thread holds: <code>0x4</code> and <code>0x3</code>. Nothing holds interrupt 5.</p>
+<p>You have a chip with no driver. The rest of the codelab writes one.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 2: make the device appear" duration="12">
+        <p>A QNX driver is an ordinary program. This step&#39;s driver touches no hardware at all. It only tells the kit that a device exists, and the kit does the rest.</p>
+<p>In <strong>the host terminal</strong>, take the step&#39;s file as your driver:</p>
+<pre><code language="language-bash" class="language-bash">cp steps/2-appear.c devc-sensor.c
+</code></pre>
+<p>Open <code>devc-sensor.c</code> in your editor. It has four parts.</p>
+<h2 is-upgraded>One structure for the driver, one for each device</h2>
+<pre><code language="language-c" class="language-c">TTYCTRL ttyctrl;                    /* one for the whole driver; the kit&#39;s macros use this name */
+static TTYDEV tty;                  /* one for each device */
+</code></pre>
+<p><code>TTYCTRL</code> is the kit&#39;s state for the whole driver. The kit&#39;s locking macros refer to a variable with exactly the name <code>ttyctrl</code>, so you cannot call it anything else. <code>TTYDEV</code> is one device: its buffers, its name, its speed, and the <code>termios</code> settings that <code>stty</code> shows.</p>
+<h2 is-upgraded>The one function the kit calls</h2>
+<pre><code language="language-c" class="language-c">/* The kit calls this when a program wrote, or changed the line with stty. Nothing to do yet. */
+int tto(TTYDEV *dev, int action, int arg) {
+    (void)dev, (void)action, (void)arg;
+    return 0;
+}
+</code></pre>
+<p><code>tto()</code> is the kit&#39;s way to tell your driver that there is something to do on the output side. Every driver built on the kit must have it, even one that does nothing.</p>
+<h2 is-upgraded>Start the kit</h2>
+<pre><code language="language-c" class="language-c">    /* The kit fills in a raw line&#39;s settings, then reads the options every serial driver takes, such as -b. */
+    ttc(TTC_INIT_RAW, &amp;init, 0);
+    while ((opt = getopt(argc, argv, IO_CHAR_SERIAL_OPTIONS)) != -1) ttc(TTC_SET_OPTION, &amp;init, opt);
+
+    /* The kit starts its message handling. */
+    ttyctrl.max_devs = 1;
+    if (ttc(TTC_INIT_PROC, &amp;ttyctrl, PRIORITY) == -1) { perror(&#34;devc-sensor: the driver kit didn&#39;t start&#34;); return EXIT_FAILURE; }
+</code></pre>
+<p><code>ttc()</code> is how the driver controls the kit. <code>TTC_INIT_RAW</code> fills <code>init</code> with the settings of a raw line: bytes pass through unchanged, with no line editing. <code>TTC_SET_OPTION</code> gives the kit one command-line option at a time. Because of these two lines your driver takes the same options as QNX&#39;s own serial drivers, such as <code>-b 115200</code> for the speed, with no code of yours.</p>
+<h2 is-upgraded>Describe the device and give it a name</h2>
+<pre><code language="language-c" class="language-c">    if (ttc(TTC_INIT_CC, &amp;tty, 0) == -1
+        || ttc(TTC_INIT_TTYNAME, &amp;tty, SET_NAME_NUMBER(1) | NUMBER_DEV_FROM_USER) == -1
+        || ttc(TTC_INIT_ATTACH, &amp;tty, 0) == -1) {
+        perror(&#34;devc-sensor: can&#39;t take /dev/sersensor1&#34;);
+        return EXIT_FAILURE;
+    }
+
+    /* The kit takes over this thread, and the program goes on running in the background. */
+    ttc(TTC_INIT_START, &amp;ttyctrl, 0);
+</code></pre>
+<p><code>TTC_INIT_TTYNAME</code> puts the number 1 after the name <code>/dev/sersensor</code>. <code>TTC_INIT_ATTACH</code> takes that path in QNX&#39;s pathname space: from this moment every <code>open("/dev/sersensor1")</code> on the machine is a message to your program. <code>TTC_INIT_START</code> never returns. The kit now waits for messages and answers them.</p>
+<p><strong>Note:</strong> The name starts with <code>ser</code> on purpose. <code>stty</code> treats a device as a serial port only when its name starts with <code>/dev/ser</code>.</p>
+<h2 is-upgraded>Build it and copy it to QNX</h2>
+<p>In <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">qcc -Vgcc_ntox86_64 -Wall -o devc-sensor devc-sensor.c -lio-char -lsmmu -lsecpol
+scp -F ssh.conf devc-sensor bench:/data/
+</code></pre>
+<p><code>qcc</code> is QNX&#39;s compiler driver, and <code>-Vgcc_ntox86_64</code> picks the build for QNX on an Intel or AMD processor. <code>-lio-char</code> is the kit. The kit itself needs the other two libraries.</p>
+<h2 is-upgraded>Check: the device exists and stty reads it</h2>
+<p>In <strong>the QNX terminal</strong>, start the driver. It goes to the background by itself:</p>
+<pre><code language="language-sh" class="language-sh">/data/devc-sensor
+ls /dev/ser*
+</code></pre>
+<pre><code language="language-text" class="language-text">/dev/ser1  /dev/ser2  /dev/sersensor1
+</code></pre>
+<p>Now ask for the line&#39;s settings:</p>
+<pre><code language="language-sh" class="language-sh">stty &lt; /dev/sersensor1
+</code></pre>
+<pre><code language="language-text" class="language-text">Name:  /dev/sersensor1
+Type:  serial
+Opens: 1
++raw
++imaxbel
++onlcr
++ihflow
++ohflow
+ intr=^C  quit=^\ erase=^?  kill=^U   eof=^D start=^Q  stop=^S  susp=^Z
+lnext=^V   min=01  time=00   pr1=^[   pr2=5B  left=44 right=43    up=41
+ down=42   ins=40   del=50  home=48   end=59
+par=none bits=8 stopb=1 baud=9600 rows=0,0
+</code></pre>
+<p>The last line is the one to remember: no parity, 8 data bits, 1 stop bit, 9,600 baud. You wrote no code for <code>open()</code> or for <code>stty</code>. The kit answered both. Nothing reaches the chip yet: that is the next step.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 3: send" duration="12">
+        <p>Now the driver talks to the chip. Stop the old driver first, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+</code></pre>
+<p>In <strong>the host terminal</strong>, take this step&#39;s file:</p>
+<pre><code language="language-bash" class="language-bash">cp steps/3-send.c devc-sensor.c
+</code></pre>
+<p>Open it. These are the new parts.</p>
+<h2 is-upgraded>The chip&#39;s registers</h2>
+<p>A 16550 has eight registers, at eight I/O ports in a row. The driver names the ones it uses by their distance from the first port:</p>
+<pre><code language="language-c" class="language-c">static uint8_t reg(int r) { return in8(port + r); }
+static void set(int r, uint8_t value) { out8(port + r, value); }
+</code></pre>
+<p><code>in8()</code> and <code>out8()</code> read and write one I/O port. A program may not touch I/O ports just like that. It has to do two things first, and both are in this step&#39;s file:</p>
+<pre><code language="language-c" class="language-c">    /* The chip: eight ports from the first one, mapped so that in8() and out8() reach them. */
+    port = mmap_device_io(8, init.port);
+</code></pre>
+<pre><code language="language-c" class="language-c">    if (ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)(uintptr_t)(_NTO_IO_LEVEL_1 | _NTO_TCTL_IO_LEVEL_INHERIT)) == -1) return -1;
+</code></pre>
+<p><code>mmap_device_io()</code> gives the address at which the program reaches the eight ports. <code>ThreadCtl()</code> asks the kernel for the right to use port instructions at all. In step 5 you will see that QNX can refuse that right.</p>
+<h2 is-upgraded>The speed and shape of a character</h2>
+<p>When a program runs <code>stty baud=19200</code>, the kit stores the new speed in <code>tty.baud</code> and calls <code>tto()</code> with the action <code>TTO_STTY</code>. The driver turns the kit&#39;s numbers into the chip&#39;s:</p>
+<pre><code language="language-c" class="language-c">/* The speed and the shape of a character, from what stty left in the kit&#39;s device. */
+static void line_settings(void) {
+    unsigned divisor = CLOCK / 16 / (tty.baud ? tty.baud : 9600);
+    uint8_t shape = (tty.c_cflag &amp; CSIZE) == CS5 ? 0 : (tty.c_cflag &amp; CSIZE) == CS6 ? 1 : (tty.c_cflag &amp; CSIZE) == CS7 ? 2 : 3;
+    if (tty.c_cflag &amp; CSTOPB) shape |= LC_STOP2;
+    if (tty.c_cflag &amp; PARENB) shape |= LC_PARITY | (tty.c_cflag &amp; PARODD ? 0 : LC_EVEN);
+    set(LINE_CTRL, shape | LC_DIVISOR);
+    set(DIVISOR_LOW, divisor &amp; 0xff);
+    set(DIVISOR_HIGH, divisor &gt;&gt; 8);
+    set(LINE_CTRL, shape);
+}
+</code></pre>
+<p>The chip makes its speed by dividing a clock. The first two registers hold the divisor while the <code>LC_DIVISOR</code> bit is set, and are the data register again when it is cleared.</p>
+<h2 is-upgraded>Sending</h2>
+<p>When a program writes to the device, the kit puts the bytes in the device&#39;s output buffer and calls <code>tto()</code> with <code>TTO_DATA</code>:</p>
+<pre><code language="language-c" class="language-c">/* Moves what the kit has queued for sending into the chip, as much as the chip&#39;s buffer takes. */
+static void send(void) {
+    if (!(reg(LINE_STATUS) &amp; LS_CAN_SEND)) return;
+    dev_lock(&amp;tty);
+    for (int n = 0; n &lt; FIFO &amp;&amp; tty.obuf.cnt &gt; 0; n++) set(DATA, tto_getchar(&amp;tty));
+    dev_unlock(&amp;tty);
+}
+
+/* The kit calls this when a program wrote, or changed the line with stty. */
+int tto(TTYDEV *dev, int action, int arg) {
+    (void)arg;
+    switch (action) {
+    case TTO_DATA:
+        send();
+        return tto_checkclients(dev);
+    case TTO_STTY:
+        line_settings();
+        break;
+    }
+    return 0;
+}
+</code></pre>
+<p>The chip has a send buffer of 16 bytes. When it says the buffer is empty (<code>LS_CAN_SEND</code>), the driver may give it 16 bytes and no more. <code>tto_getchar()</code> takes the next byte out of the kit&#39;s buffer, and <code>dev_lock()</code> keeps the kit&#39;s other threads away from the buffer meanwhile. <code>tto_checkclients()</code> tells the kit to look for programs that wait for room to write.</p>
+<h2 is-upgraded>Build and copy</h2>
+<p>In <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">qcc -Vgcc_ntox86_64 -Wall -o devc-sensor devc-sensor.c -lio-char -lsmmu -lsecpol
+scp -F ssh.conf devc-sensor bench:/data/
+</code></pre>
+<h2 is-upgraded>Check: hello crosses the wire</h2>
+<p>Open a third terminal in the same folder. This is <strong>the wire terminal</strong>. Plug it into the port:</p>
+<pre><code language="language-bash" class="language-bash">nc -U sensor.sock
+</code></pre>
+<p>It prints nothing and waits. In <strong>the QNX terminal</strong>, start the new driver and write to the device:</p>
+<pre><code language="language-sh" class="language-sh">/data/devc-sensor
+echo hello &gt; /dev/sersensor1
+</code></pre>
+<p>Look at <strong>the wire terminal</strong>:</p>
+<pre><code language="language-text" class="language-text">hello
+</code></pre>
+<p>Your driver moved five letters and a line end from a QNX program into a chip, and QEMU carried them out to the host.</p>
+<h2 is-upgraded>Check: stty reaches the chip</h2>
+<p>In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">stty baud=19200 par=even bits=7 &lt; /dev/sersensor1
+</code></pre>
+<p>In <strong>the host terminal</strong>, look in the chip&#39;s own log. The console&#39;s chip writes to that log too, so pick out your line by its speed:</p>
+<pre><code language="language-bash" class="language-bash">grep baudrate=19200 chip.log | uniq
+</code></pre>
+<pre><code language="language-text" class="language-text">serial_update_parameters baudrate=19200 parity=&#39;E&#39; data=7 stop=1
+</code></pre>
+<p>That line was written by the emulated chip, not by your driver. The chip was told 19,200 baud, even parity and 7 data bits, because <code>line_settings()</code> worked out the right divisor and bits. Put the line back as it was, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">stty baud=9600 par=none bits=8 &lt; /dev/sersensor1
+</code></pre>
+<h2 is-upgraded>What does not work yet</h2>
+<p>Send a longer line, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">echo &#34;The quick brown fox jumps over the lazy dog&#34; &gt; /dev/sersensor1
+</code></pre>
+<p>Look at <strong>the wire terminal</strong>. The line stops after 32 characters:</p>
+<pre><code language="language-text" class="language-text">The quick brown fox jumps over t
+</code></pre>
+<p>The driver filled the chip&#39;s buffer of 16 bytes twice, and then nobody called <code>tto()</code> again. The rest of the line is still in the kit&#39;s buffer. The chip has to say when it has room for more, and a chip says things with an interrupt.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 4: receive, by interrupt" duration="20">
+        <p>Stop the driver in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+</code></pre>
+<p>In <strong>the host terminal</strong>, take this step&#39;s file:</p>
+<pre><code language="language-bash" class="language-bash">cp steps/4-receive.c devc-sensor.c
+</code></pre>
+<h2 is-upgraded>An interrupt that arrives as a message</h2>
+<p>On QNX a driver does not need code that runs inside the kernel. It asks the kernel to turn the interrupt into a <strong>pulse</strong>, a small message, and handles it in an ordinary thread:</p>
+<pre><code language="language-c" class="language-c">    int me = message_connect(ttyctrl.dpp, MSG_FLAG_SIDE_CHANNEL);
+    int pulse = pulse_attach(ttyctrl.dpp, MSG_FLAG_ALLOC_PULSE, 0, interrupted, NULL);
+</code></pre>
+<pre><code language="language-c" class="language-c">    SIGEV_PULSE_INIT(&amp;event, me, PRIORITY, pulse, 0);
+    interrupt = InterruptAttachEvent(irq, &amp;event, _NTO_INTR_FLAGS_TRK_MSK);
+    if (interrupt == -1) return -1;
+    set(INT_ENABLE, INT_RECEIVED | INT_LINE);
+</code></pre>
+<p><code>ttyctrl.dpp</code> is the kit&#39;s own message loop. <code>pulse_attach()</code> adds one more kind of message to it, with your function <code>interrupted()</code> as its handler. <code>InterruptAttachEvent()</code> tells the kernel: when interrupt 5 happens, send that pulse. The kernel then shuts the interrupt out (it &#34;masks&#34; it) until the driver lets it in again. The last line tells the chip what to interrupt for: a received byte, and a line error.</p>
+<h2 is-upgraded>Taking what the chip received</h2>
+<pre><code language="language-c" class="language-c">/* Takes everything the chip received and gives it more to send, until it has nothing more to say. */
+static int serve_chip(void) {
+    int wake = 0;
+    while (!(reg(INT_ID) &amp; INT_NOTHING)) {
+        for (uint8_t status; (status = reg(LINE_STATUS)) &amp; (LS_RECEIVED | LS_BREAK);) {
+            unsigned c = reg(DATA);
+            if (status &amp; LS_BREAK) c |= TTI_BREAK;
+            else if (status &amp; LS_OVERRUN) c |= TTI_OVERRUN;
+            else if (status &amp; LS_FRAME) c |= TTI_FRAME;
+            else if (status &amp; LS_PARITY) c |= TTI_PARITY;
+            wake |= tti(&amp;tty, c);
+        }
+        if (tty.obuf.cnt &gt; 0 || (reg(INT_ENABLE) &amp; INT_CAN_SEND)) wake |= tto(&amp;tty, TTO_DATA, 0);
+    }
+    return wake;
+}
+</code></pre>
+<p><code>tti()</code> is the other half of the kit&#39;s interface: <code>tto()</code> is the kit calling you about output, and <code>tti()</code> is you giving the kit input. You hand it one received byte, with an error flag if the chip reported one. The kit puts the byte in the device&#39;s input buffer and returns 1 when a waiting program should be woken up.</p>
+<p>The last line of the loop is the answer to step 3&#39;s cut-off line. The same interrupt also fires when the chip&#39;s send buffer is empty, and the driver then calls its own <code>tto()</code> to give the chip the next 16 bytes. <code>send()</code> now switches that interrupt on only while there is something left to send:</p>
+<pre><code language="language-c" class="language-c">    /* The chip says when it can take more only while there is more to give it. */
+    uint8_t enabled = reg(INT_ENABLE);
+    set(INT_ENABLE, tty.obuf.cnt &gt; 0 ? enabled | INT_CAN_SEND : enabled &amp; ~INT_CAN_SEND);
+</code></pre>
+<h2 is-upgraded>The handler, and a trap</h2>
+<pre><code language="language-c" class="language-c">static int interrupted(message_context_t *ctp, int code, unsigned flags, void *handle) {
+    (void)ctp, (void)code, (void)flags, (void)handle;
+    int wake = serve_chip();
+    InterruptUnmask(irq, interrupt);
+#ifndef FALL_INTO_THE_TRAP
+    wake |= serve_chip();
+#endif
+    if (wake) iochar_send_event(&amp;tty);
+    return 0;
+}
+</code></pre>
+<p>The handler serves the chip, lets the interrupt in again with <code>InterruptUnmask()</code>, and wakes the kit with <code>iochar_send_event()</code> if <code>tti()</code> or <code>tto()</code> asked for it.</p>
+<p>Then it serves the chip a second time. That line looks like it does nothing, and it is the most important line in the driver.</p>
+<p>On a PC, this interrupt is seen only at the moment the chip&#39;s interrupt line <strong>rises</strong>. Think about a byte that arrives after <code>serve_chip()</code> returned and before <code>InterruptUnmask()</code>. The chip raises its line. The interrupt is still shut out, so nobody sees the line rise. And the line now stays up, because nobody takes the byte. It can never rise again. The driver waits for an interrupt that will not come, and the port is dead until the driver is started again.</p>
+<p>The second <code>serve_chip()</code> closes that gap: whatever arrived while the interrupt was shut out is taken now, and the line goes down.</p>
+<p>You will fall into the trap on purpose in a moment. That is what the <code>#ifndef</code> is for.</p>
+<h2 is-upgraded>Build two drivers</h2>
+<p>In <strong>the host terminal</strong>, build the driver, and build it once more without the second look at the chip:</p>
+<pre><code language="language-bash" class="language-bash">qcc -Vgcc_ntox86_64 -Wall -o devc-sensor devc-sensor.c -lio-char -lsmmu -lsecpol
+qcc -Vgcc_ntox86_64 -Wall -DFALL_INTO_THE_TRAP -o devc-sensor-trap devc-sensor.c -lio-char -lsmmu -lsecpol
+scp -F ssh.conf devc-sensor devc-sensor-trap bench:/data/
+</code></pre>
+<h2 is-upgraded>Check: the driver holds interrupt 5</h2>
+<p>In <strong>the QNX terminal</strong>, start the driver and ask what you asked in step 1:</p>
+<pre><code language="language-sh" class="language-sh">/data/devc-sensor
+pidin irq | grep -A 1 devc-sensor
+</code></pre>
+<pre><code language="language-text" class="language-text">   ...   1 data/devc-sensor
+   ...   2 data/devc-sensor
+                1            0x5    0 ----- =PULSE ...
+</code></pre>
+<p>Interrupt 5 has a driver now, and it is yours.</p>
+<h2 is-upgraded>Check: the long line arrives whole</h2>
+<p>In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">echo &#34;The quick brown fox jumps over the lazy dog&#34; &gt; /dev/sersensor1
+</code></pre>
+<p>In <strong>the wire terminal</strong>, the whole line follows the half line that step 3 left there:</p>
+<pre><code language="language-text" class="language-text">The quick brown fox jumps over tThe quick brown fox jumps over the lazy dog
+</code></pre>
+<h2 is-upgraded>Check: the host talks, QNX hears</h2>
+<p>In <strong>the QNX terminal</strong>, read from the device. <code>cat</code> waits:</p>
+<pre><code language="language-sh" class="language-sh">cat /dev/sersensor1
+</code></pre>
+<p>In <strong>the wire terminal</strong>, be the sensor. Type a reading and press Enter:</p>
+<pre><code language="language-text" class="language-text">temperature 21.5
+</code></pre>
+<p>Look at <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-text" class="language-text">temperature 21.5
+</code></pre>
+<p>Each key you pressed was an interrupt, a pulse, a call to <code>tti()</code> and a woken <code>cat</code>. Stop <code>cat</code> with <strong>Ctrl-C</strong> in the QNX terminal, and stop <code>nc</code> with <strong>Ctrl-C</strong> in the wire terminal: the next check needs the wire for itself.</p>
+<h2 is-upgraded>Check: 50,000 lines, none lost</h2>
+<p>A few typed characters do not show that the interrupt handling is right. A flood does.</p>
+<p>The driver gives the kit an input buffer of 2,048 bytes: that is <code>.isize</code> in <code>main()</code>. A real line at 9,600 baud brings 960 bytes a second, and a program that reads has plenty of time. QEMU&#39;s wire has no speed at all: it delivers as fast as the driver takes. So for this test, start the driver with an input buffer that holds the whole flood. <code>-I</code> is one of the options the kit reads for you.</p>
+<p>In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+/data/devc-sensor -I 400000
+cat /dev/sersensor1 &gt; /data/got &amp;
+</code></pre>
+<p>In <strong>the host terminal</strong>, make 50,000 numbered lines and push them down the wire. The <code>sleep</code> keeps the connection open until QEMU has passed everything on:</p>
+<pre><code language="language-bash" class="language-bash">seq 1 50000 &gt; lines.txt
+(cat lines.txt; sleep 8) | nc -U -N sensor.sock &gt; /dev/null
+cksum &lt; lines.txt
+</code></pre>
+<pre><code language="language-text" class="language-text">2937936293 288894
+</code></pre>
+<p><code>cksum</code> prints a checksum and a size in bytes. Now the same for what QNX received, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">cksum &lt; /data/got
+</code></pre>
+<pre><code language="language-text" class="language-text">2937936293 288894
+</code></pre>
+<p>The same checksum and the same 288,894 bytes. The chip&#39;s buffer holds 16 bytes, so that was at least 18,000 interrupts, and not one byte was lost.</p>
+<h2 is-upgraded>Check: fall into the trap</h2>
+<p>Now the driver without the second look at the chip. In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay cat devc-sensor
+/data/devc-sensor-trap -I 400000
+cat /dev/sersensor1 &gt; /data/got-trap &amp;
+</code></pre>
+<p>In <strong>the host terminal</strong>, send the same lines. This time give <code>nc</code> at most 20 seconds:</p>
+<pre><code language="language-bash" class="language-bash">(cat lines.txt; sleep 8) | timeout 20 nc -U -N sensor.sock &gt; /dev/null; echo &#34;nc ended with $?&#34;
+</code></pre>
+<pre><code language="language-text" class="language-text">nc ended with 124
+</code></pre>
+<p>124 is <code>timeout</code> saying that it had to stop <code>nc</code>. The wire filled up because the driver stopped taking bytes. You may also see <code>cat: write error: Broken pipe</code>: <code>cat</code> was still writing when <code>nc</code> was stopped. See how far it got, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">wc -l &lt; /data/got-trap
+</code></pre>
+<p>Fewer than 50,000 lines, and a different number each time you try. In our runs it stopped every time: once after 292 lines, once after 40,464. This driver would have passed the typing test. Only the flood shows that it is broken.</p>
+<p>Put the good driver back, in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay cat devc-sensor-trap
+/data/devc-sensor
+</code></pre>
+<p>You have a complete driver: it sends, it receives, and it takes its settings from <code>stty</code>.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 5: take root away" duration="12">
+        <p>So far the driver ran as root, because you started it from a root shell. A driver that touches one chip does not need to be root. This step finds out what it does need.</p>
+<h2 is-upgraded>An ordinary user, and nothing else</h2>
+<p>The image has an ordinary user called <code>qnxuser</code>. <code>on -u</code> starts a program as another user. In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+</code></pre>
+<pre><code language="language-sh" class="language-sh">on -u qnxuser /data/devc-sensor
+</code></pre>
+<p>The command does not come back, and it prints nothing. Wait a few seconds, then press <strong>Ctrl-C</strong> and look for the device:</p>
+<pre><code language="language-sh" class="language-sh">ls /dev/sersensor1
+</code></pre>
+<pre><code language="language-text" class="language-text">ls: /dev/sersensor1: No such file or directory
+</code></pre>
+<p>No device, and no error message either. The driver was stuck.</p>
+<p>On QNX, root&#39;s power is split into about 70 separate <strong>abilities</strong>. An ordinary user starts with only a few of them. The driver needs four more:</p>
+<table>
+<tr><td colspan="1" rowspan="1"><p>Ability</p>
+</td><td colspan="1" rowspan="1"><p>What the driver does with it</p>
+</td><td colspan="1" rowspan="1"><p>Without it</p>
+</td></tr>
+<tr><td colspan="1" rowspan="1"><p><code>pathspace</code></p>
+</td><td colspan="1" rowspan="1"><p>takes the name <code>/dev/sersensor1</code></p>
+</td><td colspan="1" rowspan="1"><p><code>can't take /dev/sersensor1: Operation not permitted</code></p>
+</td></tr>
+<tr><td colspan="1" rowspan="1"><p><code>rsrcdbmgr</code></p>
+</td><td colspan="1" rowspan="1"><p>reserves the device&#39;s number</p>
+</td><td colspan="1" rowspan="1"><p>no message: the driver waits for ever, as you just saw</p>
+</td></tr>
+<tr><td colspan="1" rowspan="1"><p><code>io</code></p>
+</td><td colspan="1" rowspan="1"><p>uses the chip&#39;s I/O ports</p>
+</td><td colspan="1" rowspan="1"><p><code>no access to port 2e8 or interrupt 5: Operation not permitted</code></p>
+</td></tr>
+<tr><td colspan="1" rowspan="1"><p><code>interrupt</code></p>
+</td><td colspan="1" rowspan="1"><p>attaches to the chip&#39;s interrupt</p>
+</td><td colspan="1" rowspan="1"><p>the same message</p>
+</td></tr>
+</table>
+<h2 is-upgraded>An ordinary user with four abilities</h2>
+<p><code>on -A</code> gives one ability to the program it starts. The <code>interrupt</code> ability can be narrowed to one interrupt number, and the driver needs only number 5:</p>
+<pre><code language="language-sh" class="language-sh">on -u qnxuser -A nonroot,allow,pathspace -A nonroot,allow,rsrcdbmgr -A nonroot,allow,io -A nonroot,allow,interrupt:5 /data/devc-sensor
+ls -l /dev/sersensor1
+</code></pre>
+<pre><code language="language-text" class="language-text">crw-rw-rw-  1 qnxuser qnxuser 6,   1 ... /dev/sersensor1
+</code></pre>
+<p>The device is there, and it belongs to <code>qnxuser</code>. Check who the driver runs as, and that it still works:</p>
+<pre><code language="language-sh" class="language-sh">pidin -p devc-sensor -F &#34;%N %U&#34;
+echo &#34;sent without root&#34; &gt; /dev/sersensor1
+</code></pre>
+<pre><code language="language-text" class="language-text">name                      uid
+devc-sensor              1000
+</code></pre>
+<p>1000 is <code>qnxuser</code>&#39;s user ID.</p>
+<h2 is-upgraded>Check: one more right is refused</h2>
+<p>The same start, but tell the driver that its chip is on interrupt 7. It may attach to interrupt 5 and to no other:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+on -u qnxuser -A nonroot,allow,pathspace -A nonroot,allow,rsrcdbmgr -A nonroot,allow,io -A nonroot,allow,interrupt:5 /data/devc-sensor 2e8,7
+</code></pre>
+<pre><code language="language-text" class="language-text">devc-sensor: no access to port 2e8 or interrupt 7: Operation not permitted
+</code></pre>
+<p>If this driver had a bug that an attacker could use, the attacker would hold four narrow rights on one chip, and not the machine.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Step 5, continued: a security policy" duration="25">
+        <p>A long <code>on</code> command works, but nobody wants to keep a machine&#39;s security in command lines. QNX has a better place for it: a <strong>security policy</strong>, one file for the whole machine that says what each program may do. Each program runs under a <strong>type</strong>, and the policy lists the rights of each type.</p>
+<p>You do not write the policy from nothing. QNX can watch the machine and write down what each program really did. You read what it wrote, take out what you do not want, and build the machine again with that policy enforced.</p>
+<h2 is-upgraded>Build the machine again, in learning mode</h2>
+<p>Stop the machine: press <strong>Ctrl-a</strong>, then <strong>x</strong>, in the QNX terminal.</p>
+<p>In <strong>the host terminal</strong>, build the image with a policy in development mode:</p>
+<pre><code language="language-bash" class="language-bash">cd vm
+mkqnximage --secpol=develop
+cd ..
+</code></pre>
+<p>Start the machine again in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">./run-bench
+</code></pre>
+<p>A new image has an empty <code>/data</code>. Copy the driver again, in <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">scp -F ssh.conf devc-sensor bench:/data/
+</code></pre>
+<p>In this mode every system program already runs under a type, and a program called <code>secpolgenerate</code> records every right that any program uses.</p>
+<h2 is-upgraded>Show the learner everything you will want to do</h2>
+<p>The learner only knows what it saw. So do each thing you will later want to be allowed: start the driver, write, change the speed, read, and stop the driver.</p>
+<p>Plug in first, in <strong>the wire terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">nc -U sensor.sock
+</code></pre>
+<p><code>on -T</code> starts a program under a type. The type <code>devc_sensor_t</code> does not exist yet. In this mode you may simply use the name. In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">on -T devc_sensor_t -u qnxuser /data/devc-sensor
+echo hello &gt; /dev/sersensor1
+stty baud=19200 &lt; /dev/sersensor1
+</code></pre>
+<pre><code language="language-sh" class="language-sh">cat /dev/sersensor1
+</code></pre>
+<p>Type a line in <strong>the wire terminal</strong>:</p>
+<pre><code language="language-text" class="language-text">temperature 21.5
+</code></pre>
+<p>It shows in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-text" class="language-text">temperature 21.5
+</code></pre>
+<p>Stop <code>cat</code> there with <strong>Ctrl-C</strong>. Then stop the driver, and save what the learner wrote:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+cat /dev/secpolgenerate/policy &gt; /data/learned.txt
+</code></pre>
+<h2 is-upgraded>Read what the learner wrote</h2>
+<p>In <strong>the host terminal</strong>, fetch the file and print your driver&#39;s part of it:</p>
+<pre><code language="language-bash" class="language-bash">scp -F ssh.conf bench:/data/learned.txt .
+sed -n &#39;/Rules for type devc_sensor_t /,/^derive_type/p&#39; learned.txt
+</code></pre>
+<pre><code language="language-text" class="language-text"># === Rules for type devc_sensor_t ============
+allow_attach devc_sensor_t {
+    /dev/sersensor1
+};
+allow devc_sensor_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    interrupt:5
+    io:0
+    map_fixed
+    public_channel
+    settypeid:devc_sensor_t__run
+};
+derive_type devc_sensor_t run devc_sensor_t__run;
+</code></pre>
+<p>The file is a policy for the whole machine, about 500 lines. These lines are your driver&#39;s, and you know most of them from the last page:</p>
+<ul>
+<li><code>allow_attach</code> is the one name the driver may take.</li>
+<li><code>nonroot</code> says the type may run as an ordinary user.</li>
+<li><code>pathspace</code>, <code>rsrcdbmgr</code>, <code>interrupt:5</code> and <code>io:0</code> are your four abilities. The learner narrowed <code>io</code> too, to the level of port access that the driver asked for.</li>
+<li><code>prot_exec</code>, <code>map_fixed</code> and <code>public_channel</code> are new. They are among the few abilities that every program has when there is no policy, so you did not have to give them with <code>on -A</code>. Under a policy, a type has only what its rules say. We tried the policy without <code>public_channel</code>: the driver then stops at once with <code>Unable to create dispatch structure</code>.</li>
+<li><code>settypeid</code> and <code>derive_type</code> are the kit&#39;s doing. Once the driver has its ports, its interrupt and its name, the kit moves it to a second type, <code>devc_sensor_t__run</code>. Look for that type in the file: it has no <code>allow</code> rules at all. A running driver keeps what it took at the start and may ask for nothing more.</li>
+</ul>
+<p>The learner also wrote down what the console did, because the console&#39;s shell runs under a type too:</p>
+<pre><code language="language-bash" class="language-bash">sed -n &#39;/Rules for type console_t /,/^};/p&#39; learned.txt
+</code></pre>
+<pre><code language="language-text" class="language-text"># === Rules for type console_t ============
+allow console_t self:ability {
+    spawn_setuid:1000
+    spawn_setgid:1000
+    setgid:1000
+    spawn
+    fork
+    prot_exec
+    signal:15
+    pgrp
+    map_fixed
+    xprocess_query:...
+    channel_connect:devb_t,devc_sensor_t
+    settypeid:devc_sensor_t
+};
+</code></pre>
+<p>Four of these lines are about your driver:</p>
+<ul>
+<li><code>spawn_setuid:1000</code> and <code>spawn_setgid:1000</code>: the console may start a program as user 1000. That was your <code>on -u qnxuser</code>.</li>
+<li><code>settypeid:devc_sensor_t</code>: it may start a program under the driver&#39;s type. That was your <code>on -T</code>.</li>
+<li><code>channel_connect:devb_t,devc_sensor_t</code>: it may send messages to the disk driver and to your driver. <code>echo</code>, <code>stty</code> and <code>cat</code> on <code>/dev/sersensor1</code> are messages to your driver.</li>
+<li><code>signal:15</code>: it may send signal 15, <code>SIGTERM</code>, to another user&#39;s process. That was your <code>slay</code>.</li>
+</ul>
+<h2 is-upgraded>Trim it</h2>
+<p><strong>Important:</strong> The learner writes down what happened, not what should be allowed. On a real product you read every line of this file before you use it. QNX&#39;s guide to that is <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/tuning.html" target="_blank">Developing systems with a security policy</a>.</p>
+<p>One line is there only because you stopped the driver while the learner watched. Say that on the finished machine nobody at the console may stop the sensor&#39;s driver. Take <code>signal:15</code> out of the console&#39;s block, and keep the result as the machine&#39;s policy. In <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">sed &#39;/Rules for type console_t /,/^};/{/signal:15/d}&#39; learned.txt &gt; sensor.policy
+diff learned.txt sensor.policy
+</code></pre>
+<p><code>diff</code> prints where the two files differ, and then the one line that is gone:</p>
+<pre><code language="language-text" class="language-text">&lt;     signal:15
+</code></pre>
+<h2 is-upgraded>Build the machine with the policy enforced</h2>
+<p>Stop the machine with <strong>Ctrl-a</strong>, then <strong>x</strong>, in the QNX terminal.</p>
+<p>In <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">cd vm
+mkqnximage --secpol=secure --policy=../sensor.policy
+cd ..
+</code></pre>
+<p>Start the machine in <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">./run-bench
+</code></pre>
+<p>Copy the driver once more, in <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">scp -F ssh.conf devc-sensor bench:/data/
+</code></pre>
+<h2 is-upgraded>Check: one more right is refused</h2>
+<p>In <strong>the QNX terminal</strong>, start the driver under its type, on the wrong interrupt:</p>
+<pre><code language="language-sh" class="language-sh">on -T devc_sensor_t -u qnxuser /data/devc-sensor 2e8,7
+</code></pre>
+<pre><code language="language-text" class="language-text">devc-sensor: no access to port 2e8 or interrupt 7: Operation not permitted
+</code></pre>
+<p>The policy says <code>interrupt:5</code>. And this time nobody can add a right on the command line. Try the long command from the last page:</p>
+<pre><code language="language-sh" class="language-sh">on -u qnxuser -A nonroot,allow,pathspace -A nonroot,allow,rsrcdbmgr -A nonroot,allow,io -A nonroot,allow,interrupt:5 /data/devc-sensor
+</code></pre>
+<pre><code language="language-text" class="language-text">on: Operation not permitted (/data/devc-sensor)
+</code></pre>
+<p>Even the root shell on the console may not hand out abilities any more. The only way to start the driver is the way the policy describes.</p>
+<h2 is-upgraded>Check: the driver runs under its own type</h2>
+<pre><code language="language-sh" class="language-sh">on -T devc_sensor_t -u qnxuser /data/devc-sensor
+pidin -p devc-sensor -F &#34;%N %U %30_&#34;
+</code></pre>
+<pre><code language="language-text" class="language-text">name                      uid type
+devc-sensor              1000 devc_sensor_t__run
+</code></pre>
+<p>It runs as user 1000 under <code>devc_sensor_t__run</code>, the type with no rights. It still works. Plug in again, in <strong>the wire terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">nc -U sensor.sock
+</code></pre>
+<p>In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">echo &#34;sent under a policy&#34; &gt; /dev/sersensor1
+</code></pre>
+<p>Look at <strong>the wire terminal</strong>:</p>
+<pre><code language="language-text" class="language-text">sent under a policy
+</code></pre>
+<h2 is-upgraded>Check: root over ssh cannot reach the device</h2>
+<p>The policy holds every program on the machine, root&#39;s programs too. Over ssh you are root, under a type called <code>user_root_t</code>. During the learning session that type copied files, and it never opened the sensor&#39;s device. Try to write to the device over ssh, in <strong>the host terminal</strong>:</p>
+<pre><code language="language-bash" class="language-bash">ssh -F ssh.conf bench &#39;echo intruder &gt; /dev/sersensor1&#39;
+</code></pre>
+<pre><code language="language-text" class="language-text">sh: cannot create /dev/sersensor1: Operation not permitted
+</code></pre>
+<p>Nothing arrived in the wire terminal. The policy has no line that lets <code>user_root_t</code> send a message to your driver, so root cannot even open the device.</p>
+<h2 is-upgraded>Check: the console cannot stop the driver</h2>
+<p>This is the line you took out. In <strong>the QNX terminal</strong>:</p>
+<pre><code language="language-sh" class="language-sh">slay devc-sensor
+pidin -p devc-sensor -F &#34;%N %U %30_&#34;
+</code></pre>
+<pre><code language="language-text" class="language-text">kill(..., 15) : Operation not permitted
+devc-sensor              1000 devc_sensor_t__run
+</code></pre>
+<p><code>slay</code> is refused, and the driver is still there.</p>
+<p><strong>Note:</strong> The console is held to the policy like everything else. It can do what it did while the learner watched, and little more. A command with a pipe now fails with <code>can't create pipe</code>, because you used no pipe at the console during the learning session. When something you need is refused on a machine with a learned policy, the learning session was too short.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="What you built" duration="3">
+        <p>You wrote a driver for a chip, tested it against a device that was never on your desk, and took it from root down to a policy type that may hold one name, eight I/O ports and one interrupt.</p>
+<h2 is-upgraded>What you learned</h2>
+<ul>
+<li>A QNX driver is an ordinary program. It takes a name in the pathname space and answers messages.</li>
+<li>With the character driver kit, your code is <code>tto()</code> for output, <code>tti()</code> for input, and the chip between them. The kit does <code>open()</code>, <code>read()</code>, <code>write()</code> and <code>stty</code>.</li>
+<li>An interrupt can arrive as a pulse in a normal thread, and after <code>InterruptUnmask()</code> the chip has to be served once more.</li>
+<li>A test that floods the driver finds what a test by hand does not.</li>
+<li>A driver needs four abilities, not root, and a security policy can hold it to exactly those.</li>
+<li>The policy learner writes down what it saw. You read it, trim it, and test what the enforced machine refuses.</li>
+</ul>
+<h2 is-upgraded>What this driver leaves out</h2>
+<p>It is a first driver. A serial driver for a product also needs these:</p>
+<ul>
+<li>The modem control lines and break: the <code>TTO_CTRL</code> and <code>TTO_LINESTATUS</code> actions of <code>tto()</code>.</li>
+<li>Flow control. The kit keeps the state, and the driver has to hold back its sending when the kit says the other side asked for a pause.</li>
+<li>More than one port in one driver, and power management.</li>
+</ul>
+<h2 is-upgraded>Clean up</h2>
+<p>Stop the machine with <strong>Ctrl-a</strong>, then <strong>x</strong>. <code>mkqnximage --wipe</code>, run in the <code>vm</code> folder, removes the image.</p>
+<h2 is-upgraded>Where to go next</h2>
+<ul>
+<li><a href="https://www.qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.ddk/topic/char/driver_Char.html" target="_blank">Developing a char driver</a>, the kit&#39;s own guide, with a stub driver and a driver for the Raspberry Pi 4&#39;s mini UART.</li>
+<li><a href="https://www.qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.ddk/topic/char/lib_ref.html" target="_blank">The io-char library reference</a>: every <code>ttc()</code> command and <code>TTYDEV</code> field.</li>
+<li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/security_policies.html" target="_blank">Security policies</a> in the QNX 8.0 documentation, and its <a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/tutorial.html" target="_blank">tutorial that builds a system with a security policy</a>.</li>
+</ul>
+
+
+      </google-codelab-step>
+    
+  </google-codelab>
+
+  <script src="../js/native-shim.js"></script>
+  <script src="../js/custom-elements.min.js"></script>
+  <script src="../js/prettify.js"></script>
+  <script src="../js/codelab-elements.js"></script>
+  <script src="//support.google.com/inapp/api.js"></script>
+
+  <script>
+    
+    navigation.addEventListener("navigate", (event) => {
+    const url = new URL(event.destination.url);
+
+    if (url.pathname == "/") {
+      window.location.href = "https://qnx.github.io/codelabs/";
+    }
+  });
+  </script>
+
+</body>
+</html>

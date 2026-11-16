@@ -1,0 +1,12 @@
+/vm/
+/devc-sensor.c
+/devc-sensor
+/devc-sensor-trap
+/sensor.sock
+/monitor.sock
+/chip.log
+/lines.txt
+/learned.txt
+/sensor.policy
+/walk/log/
+.DS_Store
