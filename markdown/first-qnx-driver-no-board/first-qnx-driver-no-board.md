@@ -765,7 +765,7 @@ On a PC, a serial chip's interrupt is **edge-triggered**: the interrupt controll
 
 Now think about a byte that arrives after `serve_chip()` returned and before `InterruptUnmask()`. The chip raises its interrupt line. The interrupt is still masked, so nobody sees the rise. And the interrupt line now stays up, because nobody takes the byte. It can never rise again. The driver waits for an interrupt that will not come, and the device is dead until the driver is started again.
 
-![Two timelines of the interrupt line of the chip. In the first, a byte arrives while the interrupt is shut out, the line stays up and never rises again. In the second, the driver serves the chip once more after InterruptUnmask, the line falls, and the next byte is seen.](img/trap.png)
+![Two timelines of the interrupt line of the chip. In the first, a byte arrives while the interrupt is masked, the line stays up and never rises again. In the second, the driver serves the chip once more after InterruptUnmask, the line falls, and the next byte is seen.](img/trap.png)
 
 The way out is to serve the chip once more after `InterruptUnmask()`. Whatever arrived while the interrupt was masked is taken then, and the interrupt line goes down.
 

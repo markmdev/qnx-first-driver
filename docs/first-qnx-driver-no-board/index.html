@@ -43,7 +43,7 @@
         <h2 is-upgraded>Overview</h2>
 <p>In this codelab you build a real device driver for QNX 8.0, and you need no hardware to do it. You build it one part at a time. You read every part, you test every part, and you find and fix the one bug that only a hard test shows.</p>
 <p>The driver is for a serial port: the 16550 chip, which has been the PC&#39;s serial port since the late 1980s. QEMU gives your QNX machine one more of these chips, and QNX&#39;s own drivers leave it alone. Your Linux host holds the other end of the wire, so the host plays the sensor that would be plugged into a real board.</p>
-<p class="image-container"><img alt="Three terminals on your Linux computer, and the QNX machine in QEMU with its spare serial chip, your driver and the device" src="img/d2f9275d533fd351.png"></p>
+<p class="image-container"><img alt="Three terminals on your Linux computer, and the QNX machine in QEMU with its spare serial chip, your driver and the device" src="img/d863e850e18badaf.png"></p>
 <p>You work through six pages. Each one ends in checks that you run:</p>
 <ol type="1">
 <li><strong>A machine with a spare serial port.</strong> No QNX driver holds the chip yet.</li>
@@ -462,7 +462,7 @@ cat /dev/sersensor1 &gt; /data/got &amp;
 <h2 is-upgraded>The trap</h2>
 <p>On a PC, a serial chip&#39;s interrupt is <strong>edge-triggered</strong>: the interrupt controller notices it only at the moment the chip&#39;s interrupt line rises. And while the interrupt is masked, the controller does not notice a rise at all.</p>
 <p>Now think about a byte that arrives after <code>serve_chip()</code> returned and before <code>InterruptUnmask()</code>. The chip raises its interrupt line. The interrupt is still masked, so nobody sees the rise. And the interrupt line now stays up, because nobody takes the byte. It can never rise again. The driver waits for an interrupt that will not come, and the device is dead until the driver is started again.</p>
-<p class="image-container"><img alt="Two timelines of the interrupt line of the chip. In the first, a byte arrives while the interrupt is shut out, the line stays up and never rises again. In the second, the driver serves the chip once more after InterruptUnmask, the line falls, and the next byte is seen." src="img/e4de4e535493b89a.png"></p>
+<p class="image-container"><img alt="Two timelines of the interrupt line of the chip. In the first, a byte arrives while the interrupt is masked, the line stays up and never rises again. In the second, the driver serves the chip once more after InterruptUnmask, the line falls, and the next byte is seen." src="img/2e490c326dee75.png"></p>
 <p>The way out is to serve the chip once more after <code>InterruptUnmask()</code>. Whatever arrived while the interrupt was masked is taken then, and the interrupt line goes down.</p>
 <h2 is-upgraded>Fix it</h2>
 <p>Open <code>devc-sensor.c</code>, find <code>interrupted()</code>, and add one statement after <code>InterruptUnmask()</code>:</p>

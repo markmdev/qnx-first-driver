@@ -1,51 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="430" viewBox="0 0 1040 430" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="440" viewBox="0 0 680 440">
+  <style>
+    text { font-family: Archivo, "Helvetica Neue", Arial, sans-serif; font-size: 13.5px; fill: #15140f; }
+    .name { font-size: 15px; font-weight: 700; }
+    .soft { fill: #57544a; }
+    .mono { font-family: "DM Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+    .hot { fill: #a03a08; font-weight: 700; }
+    .mono.hot { font-weight: 500; }
+    .mid { text-anchor: middle; }
+    .end { text-anchor: end; }
+    .masked { fill: #e6dfcd; }
+    .line { fill: none; stroke: #15140f; stroke-width: 2.5; stroke-linejoin: round; }
+    .line.hot { stroke: #c94f16; }
+    .lead { fill: none; stroke: #8b8778; stroke-dasharray: 3 3; }
+    .lead.hot { stroke: #c94f16; }
+    .seen { fill: #15140f; }
+    .unseen { fill: #f5f2ea; stroke: #15140f; stroke-width: 1.5; }
+  </style>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#4b5563"/></marker>
+    <marker id="t" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.5 L10 5 L0 9.5 z" fill="#57544a"/></marker>
   </defs>
-  <rect width="1040" height="430" fill="#ffffff"/>
 
-  <!-- A: the trap -->
-  <text x="20" y="34" font-size="17" font-weight="bold" fill="#1f2937">The trap: the interrupt is let in again, and that is all</text>
-  <rect x="250" y="92" width="370" height="78" fill="#f1f3f4"/>
-  <text x="435" y="187" text-anchor="middle" font-size="13" fill="#4b5563">the interrupt is shut out</text>
-  <text x="20" y="128" font-size="14" fill="#1f2937">the chip's</text>
-  <text x="20" y="146" font-size="14" fill="#1f2937">interrupt line</text>
-  <path d="M170 150 L250 150 L250 110 L350 110 L350 150 L490 150 L490 110 L1000 110" fill="none" stroke="#d93025" stroke-width="3"/>
-  <g font-size="13.5" fill="#1f2937">
-    <text x="250" y="62" text-anchor="middle">a byte arrives:</text>
-    <text x="250" y="80" text-anchor="middle">the line rises, seen</text>
-    <text x="350" y="62" text-anchor="middle">serve_chip()</text>
-    <text x="490" y="62" text-anchor="middle">the next byte arrives:</text>
-    <text x="490" y="80" text-anchor="middle" font-weight="bold" fill="#d93025">the line rises, unseen</text>
-    <text x="620" y="80" text-anchor="middle">InterruptUnmask()</text>
-    <text x="815" y="98" text-anchor="middle" font-weight="bold" fill="#d93025">the line stays up, so it can never rise again</text>
-  </g>
-  <g stroke="#9aa0a6" stroke-width="1" stroke-dasharray="3 3">
-    <path d="M350 68 L350 108"/><path d="M620 86 L620 170"/>
-  </g>
+  <rect x="0.5" y="0.5" width="679" height="439" fill="#f5f2ea" stroke="#d8d3c4"/>
 
-  <line x1="20" y1="212" x2="1020" y2="212" stroke="#dadce0"/>
+  <text x="20" y="33"><tspan class="name">The trap:</tspan> nothing comes after <tspan class="mono">InterruptUnmask()</tspan></text>
 
-  <!-- B: the second look -->
-  <text x="20" y="246" font-size="17" font-weight="bold" fill="#1f2937">The way out: serve the chip once more after the interrupt is let in</text>
-  <rect x="250" y="304" width="370" height="78" fill="#f1f3f4"/>
-  <rect x="860" y="304" width="140" height="78" fill="#f1f3f4"/>
-  <text x="435" y="399" text-anchor="middle" font-size="13" fill="#4b5563">the interrupt is shut out</text>
-  <text x="20" y="340" font-size="14" fill="#1f2937">the chip's</text>
-  <text x="20" y="358" font-size="14" fill="#1f2937">interrupt line</text>
-  <path d="M170 362 L250 362 L250 322 L350 322 L350 362 L490 362 L490 322 L720 322 L720 362 L860 362 L860 322 L1000 322" fill="none" stroke="#188038" stroke-width="3"/>
-  <g font-size="13.5" fill="#1f2937">
-    <text x="250" y="292" text-anchor="middle">the line rises, seen</text>
-    <text x="350" y="274" text-anchor="middle">serve_chip()</text>
-    <text x="490" y="292" text-anchor="middle">the line rises, unseen</text>
-    <text x="620" y="274" text-anchor="middle">InterruptUnmask()</text>
-    <text x="720" y="292" text-anchor="middle" font-weight="bold" fill="#188038">serve_chip() again</text>
-    <text x="870" y="274" text-anchor="middle">a byte arrives:</text>
-    <text x="870" y="292" text-anchor="middle" font-weight="bold" fill="#188038">the line rises, seen</text>
-  </g>
-  <g stroke="#9aa0a6" stroke-width="1" stroke-dasharray="3 3">
-    <path d="M350 280 L350 320"/><path d="M620 280 L620 382"/>
-  </g>
-  <path d="M170 414 L1000 414" stroke="#4b5563" stroke-width="1" marker-end="url(#a)"/>
-  <text x="1000" y="408" text-anchor="end" font-size="12.5" fill="#4b5563">time</text>
+  <rect class="masked" x="150" y="86" width="260" height="84"/>
+  <text class="soft mid" x="322" y="162" font-size="12.5">the interrupt is masked</text>
+  <text class="soft" x="20" y="116" font-size="12.5">interrupt</text>
+  <text class="soft" x="20" y="132" font-size="12.5">line</text>
+
+  <path class="lead" d="M235 138 V178"/>
+  <path class="lead" d="M410 102 V178"/>
+  <path class="line" d="M100 138 H150 V102 H235 V138 H320 V102 H410"/>
+  <path class="line hot" d="M410 102 H660"/>
+  <circle class="seen" cx="150" cy="120" r="4.5"/>
+  <circle class="unseen" cx="320" cy="120" r="4.5"/>
+
+  <text class="mid" x="150" y="58">a byte arrives:</text>
+  <text class="mid" x="150" y="75">the line rises, seen</text>
+  <text class="mid" x="320" y="58">the next byte arrives:</text>
+  <text class="mid" x="320" y="75">the line rises, unseen</text>
+  <text class="hot mid" x="535" y="58">the line stays up,</text>
+  <text class="hot mid" x="535" y="75">so it can never rise again</text>
+  <text class="mono mid" x="235" y="194">serve_chip()</text>
+  <text class="mono mid" x="410" y="194">InterruptUnmask()</text>
+
+  <path d="M20 216.5 H660" stroke="#d8d3c4"/>
+
+  <text x="20" y="249"><tspan class="name">The way out:</tspan> <tspan class="mono">serve_chip()</tspan> once more, after <tspan class="mono">InterruptUnmask()</tspan></text>
+
+  <rect class="masked" x="150" y="302" width="260" height="84"/>
+  <rect class="masked" x="630" y="302" width="30" height="84"/>
+  <text class="soft mid" x="322" y="378" font-size="12.5">the interrupt is masked</text>
+  <text class="soft" x="20" y="332" font-size="12.5">interrupt</text>
+  <text class="soft" x="20" y="348" font-size="12.5">line</text>
+
+  <path class="lead" d="M235 354 V394"/>
+  <path class="lead" d="M410 318 V394"/>
+  <path class="lead hot" d="M572 354 V394"/>
+  <path class="line" d="M100 354 H150 V318 H235 V354 H320 V318 H572 M572 354 H630 V318 H660"/>
+  <path class="line hot" d="M572 318 V354"/>
+  <circle class="seen" cx="150" cy="336" r="4.5"/>
+  <circle class="unseen" cx="320" cy="336" r="4.5"/>
+  <circle class="seen" cx="630" cy="336" r="4.5"/>
+
+  <text class="mid" x="150" y="274">a byte arrives:</text>
+  <text class="mid" x="150" y="291">the line rises, seen</text>
+  <text class="mid" x="320" y="274">the next byte arrives:</text>
+  <text class="mid" x="320" y="291">the line rises, unseen</text>
+  <text class="end" x="660" y="274">a byte arrives:</text>
+  <text class="end" x="660" y="291">the line rises, seen</text>
+  <text class="mono mid" x="235" y="410">serve_chip()</text>
+  <text class="mono mid" x="410" y="410">InterruptUnmask()</text>
+  <text class="mono hot mid" x="572" y="410">serve_chip() again</text>
+
+  <path d="M100 424.5 H658" stroke="#57544a" marker-end="url(#t)"/>
+  <text class="soft" x="20" y="429" font-size="12.5">time</text>
 </svg>
