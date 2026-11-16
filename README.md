@@ -1,8 +1,8 @@
-# Your first QNX 8.0 driver with no board
+# Your first QNX 8.0 driver: no board, no root
 
-A codelab. You write a serial port driver for QNX 8.0 with QNX's character driver kit (`io-char`), test it in QEMU
-with your Linux host as the device on the other end of the wire, and then run it as an ordinary user under a security
-policy. You need no board.
+A codelab. You build a serial port driver for QNX 8.0 with QNX's character driver kit (`io-char`) and test it in QEMU,
+with your Linux host as the device on the other end of the wire. A flood of 50,000 lines of text shows the driver's
+one bug, and you fix it. Then you run the driver as an ordinary user under a security policy. You need no board.
 
 **Read it:** [markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md](markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md)
 
@@ -13,7 +13,7 @@ It is written in the format of [QNX's codelabs](https://qnx.github.io/codelabs/)
 |---|---|
 | `markdown/first-qnx-driver-no-board/` | the codelab's source |
 | `docs/first-qnx-driver-no-board/` | the same, built with [QNX's `claat`](https://github.com/qnx/tools) |
-| `steps/` | the driver as it stands after steps 2, 3 and 4 |
+| `steps/` | the driver as it stands after each page: `2-appear.c`, `3-send.c`, `4-receive.c` (with the bug) and `4-receive-fixed.c` |
 | `run-bench` | starts the QNX machine in QEMU, with the spare serial port |
 | `ssh.conf` | how `ssh` and `scp` reach that machine |
 | `walk/walk.py` | walks the codelab: types every command of the page and checks every output it shows |

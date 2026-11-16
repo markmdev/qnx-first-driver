@@ -3,12 +3,12 @@
   "format": "html",
   "prefix": "https://storage.googleapis.com",
   "mainga": "UA-49880327-14",
-  "updated": "2026-11-16T18:05:50+01:00",
+  "updated": "2026-11-16T18:44:47+01:00",
   "id": "first-qnx-driver-no-board",
   "duration": 102,
-  "title": "Your first QNX 8.0 driver with no board",
+  "title": "Your first QNX 8.0 driver: no board, no root",
   "authors": "Mark Morgan",
-  "summary": "Write a serial port driver with QNX’s character driver kit, test it in QEMU with the host as the device, and run it without root under a security policy.",
+  "summary": "Build a serial port driver with QNX’s character driver kit, test it in QEMU with your Linux host as the device, fix its interrupt bug, and run it without root under a security policy.",
   "source": "./markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md",
   "theme": "",
   "status": [
@@ -17,10 +17,11 @@
   "category": [
     "qnx",
     "drivers",
-    "qemu"
+    "qemu",
+    "security"
   ],
   "tags": [
-    "beginner"
+    "intermediate"
   ],
   "feedback": "https://github.com/markmdev/qnx-first-driver/issues",
   "url": "first-qnx-driver-no-board"

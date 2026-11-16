@@ -23,6 +23,7 @@ The page says what to do in comments before its blocks:
     <!-- bench: start -->  type the block in the QNX terminal and wait for QNX to boot
     <!-- bench: stop -->   press Ctrl-a x there
     <!-- code: path -->    the block is in that file, word for word
+    <!-- add: path after "x" -->  the reader's edit: put the block into that file, after its one line x
     <!-- walk: skip -->    not walked: installing packages, cloning this repo
 
 It types as fast as the terminals answer, with two waits a reader has anyway: 2 seconds to change terminals, and
@@ -181,6 +182,13 @@ class Walk:
                 self.ok(f"{rest} holds the block that starts: {block[0].strip()[:60]}")
             else:
                 self.fail(f"{rest} doesn't hold the block that starts: {block[0].strip()[:60]}")
+        elif kind == "add":
+            path, line = re.fullmatch(r'(\S+) after "(.*)"', rest).groups()
+            before, found, after = open(path).read().partition(line + "\n")
+            if not found or line + "\n" in after:
+                self.fail(f"{path} doesn't have exactly one line: {line}")
+            else:
+                open(path, "w").write(before + found + "\n".join(block) + "\n" + after)
         elif kind == "expect":
             self.expect(rest, block)
         elif kind == "host":
@@ -239,6 +247,7 @@ class Walk:
                 print(f"\n{step}")
             elif line.startswith("### "):
                 self.where = f"{step} › {line[4:]}"
+                print(f"\n{self.where}")
 
 
 started = time.time()

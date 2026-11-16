@@ -14,7 +14,7 @@ enum { PRIORITY = 24 };             /* the priority of the kit's own thread */
 TTYCTRL ttyctrl;                    /* one for the whole driver; the kit's macros use this name */
 static TTYDEV tty;                  /* one for each device */
 
-/* The kit calls this when a program wrote, or changed the line with stty. Nothing to do yet. */
+/* The kit calls this when a program wrote, or changed the line settings with stty. Nothing to do yet. */
 int tto(TTYDEV *dev, int action, int arg) {
     (void)dev, (void)action, (void)arg;
     return 0;
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
     ttc(TTC_INIT_RAW, &init, 0);
     while ((opt = getopt(argc, argv, IO_CHAR_SERIAL_OPTIONS)) != -1) ttc(TTC_SET_OPTION, &init, opt);
 
-    /* The kit starts its message handling. */
+    /* The kit sets up its message handling. */
     ttyctrl.max_devs = 1;
     if (ttc(TTC_INIT_PROC, &ttyctrl, PRIORITY) == -1) { perror("devc-sensor: the driver kit didn't start"); return EXIT_FAILURE; }
 
@@ -45,8 +45,8 @@ int main(int argc, char **argv) {
     tty.highwater = init.isize - 32;
     strcpy(tty.name, init.name);
     tty.baud = init.baud;
-    tty.flags = EDIT_INSERT | LOSES_TX_INTR;
-    tty.c_cflag = init.c_cflag;
+    tty.flags = EDIT_INSERT;
+    tty.c_cflag = init.c_cflag & ~(IHFLOW | OHFLOW);   /* this driver has no flow control */
     tty.c_iflag = init.c_iflag;
     tty.c_lflag = init.c_lflag;
     tty.c_oflag = init.c_oflag;
