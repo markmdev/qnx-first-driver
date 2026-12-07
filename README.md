@@ -53,3 +53,5 @@ claat export -ga "" -f html -o docs ./markdown/first-qnx-driver-no-board/first-q
 ## Licence
 
 Apache 2.0. See [LICENSE](LICENSE).
+
+`docs/js/custom-elements.min.js` and `docs/js/native-shim.js` are the Polymer Project's web components polyfills, under the BSD 3-Clause licence in [`docs/js/POLYMER-LICENSE.txt`](docs/js/POLYMER-LICENSE.txt). The other files in `docs/js/` come from Google's codelab tools under Apache 2.0.
