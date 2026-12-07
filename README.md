@@ -6,6 +6,16 @@ one bug, and you fix it. Then you run the driver as an ordinary user under a sec
 
 **Read it:** [markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md](markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md)
 
+> **The result, in one line.** Before the fix, 50,000 lines pushed down the wire stop partway (`nc ended with 124`; in our
+> runs after 292 lines once, after 40,464 another time). After it, both ends print the same checksum:
+>
+> ```
+> host$ cksum < lines.txt        2937936293 288894
+> qnx#  cksum < /data/got        2937936293 288894
+> ```
+>
+> [`walk/walk.py`](walk/walk.py) types every command of the codelab and checks every output.
+
 It is written in the format of [QNX's codelabs](https://qnx.github.io/codelabs/), and the repo is laid out like
 [qnx/codelabs](https://github.com/qnx/codelabs).
 
@@ -13,6 +23,7 @@ It is written in the format of [QNX's codelabs](https://qnx.github.io/codelabs/)
 |---|---|
 | `markdown/first-qnx-driver-no-board/` | the codelab's source |
 | `docs/first-qnx-driver-no-board/` | the same, built with [QNX's `claat`](https://github.com/qnx/tools) |
+| `docs/js/` | the codelab page's scripts and styles, from Google's codelab elements (Apache 2.0) and Polymer's custom elements polyfills (BSD), so the page needs nothing outside this folder but its fonts |
 | `steps/` | the driver as it stands after each page: `2-appear.c`, `3-send.c`, `4-receive.c` (with the bug) and `4-receive-fixed.c` |
 | `run-bench` | starts the QNX machine in QEMU, with the spare serial port |
 | `ssh.conf` | how `ssh` and `scp` reach that machine |
@@ -31,12 +42,12 @@ source ~/qnx800/qnxsdp-env.sh
 python3 walk/walk.py
 ```
 
-It builds the three QNX images of the codelab, boots each one, and takes about three minutes.
+It builds the three QNX images of the codelab, boots each one, and takes about three minutes. It prints `ok` or `FAIL` for each check, then how many passed and failed. No run log is committed here: run it to check the commit you have.
 
 ## Build the page
 
 ```bash
-claat export -f html -o docs ./markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md
+claat export -ga "" -f html -o docs ./markdown/first-qnx-driver-no-board/first-qnx-driver-no-board.md
 ```
 
 ## Licence
