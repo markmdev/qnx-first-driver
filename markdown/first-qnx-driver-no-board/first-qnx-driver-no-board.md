@@ -16,6 +16,8 @@ Duration: 3:00
 
 ### Overview
 
+> **The result, in one line:** before the fix, 50,000 lines pushed down the wire stop partway (`nc ended with 124`; in our runs after 292 lines once, after 40,464 another time). After the fix, the host and QNX print the same checksum: `2937936293 288894`. [`walk/walk.py`](https://github.com/markmdev/qnx-first-driver/blob/main/walk/walk.py) types every command on these pages into the three terminals and checks every output.
+
 In this codelab you build a real device driver for QNX 8.0, and you need no hardware to do it. You build it one part at a time. You read every part, you test every part, and you find and fix the one bug that only a hard test shows.
 
 The driver is for a serial port: the 16550 chip, which has been the PC's serial port since the late 1980s. QEMU gives your QNX machine one more of these chips, and QNX's own drivers leave it alone. Your Linux host holds the other end of the wire, so the host plays the sensor that would be plugged into a real board.
@@ -761,7 +763,7 @@ This driver passed the test by hand. Only the flood shows that it is broken.
 
 ### The trap
 
-On a PC, a serial chip's interrupt is **edge-triggered**: the interrupt controller notices it only at the moment the chip's interrupt line rises. And while the interrupt is masked, the controller does not notice a rise at all.
+On this machine's interrupt controller, a serial chip's interrupt is **edge-triggered**: the controller notices it only at the moment the chip's interrupt line rises. And while the interrupt is masked, it does not notice a rise at all.
 
 Now think about a byte that arrives after `serve_chip()` returned and before `InterruptUnmask()`. The chip raises its interrupt line. The interrupt is still masked, so nobody sees the rise. And the interrupt line now stays up, because nobody takes the byte. It can never rise again. The driver waits for an interrupt that will not come, and the device is dead until the driver is started again.
 
